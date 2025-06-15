@@ -16,6 +16,11 @@ on:
         description: "Which perl versions are considered unstable. Value is JSON array."
         type: string
         default: "[ 'devel' ]"
+      build-on:
+        description: 'Perl version to build distribution and run complete set of tests. Accepts version number, "latest", or "since-perl". Default: "latest"'
+        required: false
+        type: string
+        default: 'latest'
 
 jobs:
   prepare-matrix:
@@ -23,6 +28,7 @@ jobs:
     name: List perl versions
     outputs:
       perl-versions: ${{ steps.action.outputs.perl-versions }}
+      build-on-version: ${{ steps.action.outputs.build-on }}
     steps:
       - name: Perl versions action step
         id: action
@@ -30,12 +36,25 @@ jobs:
         with:
           since-perl: ${{ inputs.since-perl }}
           with-devel: ${{ inputs.with-devel }}
+      - id: sanity
+        name: Determine sanity version
+        run: |
+          BUILD_ON_VERSION=
+
+          case "${{ inputs.build_on }}" in
+            latest    ) BUILD_ON_VERSION=$(echo '${{ steps.action.outputs.perl-versions }}' | jq -r '.[-1]') ;;
+            since-perl) BUILD_ON_VERSION=${{ inputs.since-perl }} ;;
+          esac
+
+          echo "build-on=$BUILD_ON_VERSION" >> $GITHUB_OUTPUT
 
   build:
     name: Build distribution
     runs-on: ubuntu-latest
+    needs:
+      - prepare-matrix
     container:
-      image: perldocker/perl-tester:latest
+      image: perldocker/perl-tester:${{ needs.prepare-matrix.outputs.build-on }}
     steps:
       - uses: actions/checkout@v3
         with:
