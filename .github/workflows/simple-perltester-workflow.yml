@@ -48,7 +48,7 @@ jobs:
 
           echo "build-on=$BUILD_ON_VERSION" >> $GITHUB_OUTPUT
 
-  build:
+  build-distribution:
     name: Build distribution
     runs-on: ubuntu-latest
     needs:
@@ -82,7 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - prepare-matrix
-      - build
+      - build-distribution
     container:
       image: perldocker/perl-tester:${{ matrix.perl-version }}
 
