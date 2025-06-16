@@ -68,11 +68,32 @@ jobs:
         if: ${{ success () }}
         run: build-dist
 
+      - name: install test dependencies
+        if: ${{ success () }}
+        run: cpan-install-dist
+
+      - name: run distribution tests
+        id: test-dist
+        if: ${{ success () }}
+        run: test-dist
+
+      - name: publish .prove
+        if: ${{ failure () && steps.test-dist.conclusion == 'failure' }}
+        uses: actions/upload-artifact@master
+        with:
+          name: .prove-${{ needs.prepare-matrix.outputs.build-on }}
+          path: .prove
+
+      - name: run author tests
+        if: ${{ success () && hashFiles('build_dir/xt/**') != '' }}
+        run: prove -lr build_dir/xt/
+
       - name: pack distribution
         if: ${{ success () }}
         run: tar cfz build_dir.tar.gz build_dir
 
       - uses: actions/upload-artifact@master
+        if: ${{ success () }}
         with:
           name: build_dir.tar.gz
           path: build_dir.tar.gz
@@ -90,6 +111,8 @@ jobs:
       fail-fast: false
       matrix:
         perl-version: ${{ fromJson (needs.prepare-matrix.outputs.perl-versions) }}
+      exclude:
+        - perl-version: ${{ needs.prepare-matrix.outputs.build-on }}
 
     steps:
       - name: download artifact
@@ -108,7 +131,7 @@ jobs:
         id: test
         if: ${{ success () }}
         continue-on-error: ${{ contains (fromJson (inputs.unstable), matrix.perl-version) }}
-        run: prove -lr --jobs $(nproc --all) --state save t
+        run: prove -lr --jobs $(nproc) --state save t
 
       - name: publish .prove
         if: ${{ failure () && steps.test.conclusion == 'failure' }}
