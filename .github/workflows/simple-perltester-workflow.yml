@@ -56,7 +56,7 @@ jobs:
     container:
       image: perldocker/perl-tester:${{ needs.prepare-matrix.outputs.build-on }}
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -79,7 +79,7 @@ jobs:
 
       - name: publish .prove
         if: ${{ failure () && steps.test-dist.conclusion == 'failure' }}
-        uses: actions/upload-artifact@master
+        uses: actions/upload-artifact@v7
         with:
           name: .prove-${{ needs.prepare-matrix.outputs.build-on }}
           path: .prove
@@ -92,7 +92,7 @@ jobs:
         if: ${{ success () }}
         run: tar cfz build_dir.tar.gz build_dir
 
-      - uses: actions/upload-artifact@master
+      - uses: actions/upload-artifact@v7
         if: ${{ success () }}
         with:
           name: build_dir.tar.gz
@@ -116,7 +116,7 @@ jobs:
 
     steps:
       - name: download artifact
-        uses: actions/download-artifact@master
+        uses: actions/download-artifact@v8
         with:
           name: build_dir.tar.gz
 
@@ -135,7 +135,7 @@ jobs:
 
       - name: publish .prove
         if: ${{ failure () && steps.test.conclusion == 'failure' }}
-        uses: actions/upload-artifact@master
+        uses: actions/upload-artifact@v7
         with:
           name: .prove-${{ matrix.perl-version }}
           path: .prove
@@ -146,6 +146,6 @@ jobs:
     if: ${{ always () }}
 
     steps:
-      - uses: geekyeggo/delete-artifact@v2
+      - uses: geekyeggo/delete-artifact@v6
         with:
           name: build_dir.tar.gz
