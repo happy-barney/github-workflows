@@ -111,8 +111,8 @@ jobs:
       fail-fast: false
       matrix:
         perl-version: ${{ fromJson (needs.prepare-matrix.outputs.perl-versions) }}
-      exclude:
-        - perl-version: ${{ needs.prepare-matrix.outputs.build-on }}
+        exclude:
+          - perl-version: ${{ needs.prepare-matrix.outputs.build-on }}
 
     steps:
       - name: download artifact
