@@ -28,25 +28,15 @@ jobs:
     name: List perl versions
     outputs:
       perl-versions: ${{ steps.action.outputs.perl-versions }}
-      build-on-version: ${{ steps.action.outputs.build-on }}
+      build-on-version: ${{ steps.action.outputs.single-out }}
     steps:
       - name: Perl versions action step
         id: action
         uses: perl-actions/perl-versions@main
         with:
           since-perl: ${{ inputs.since-perl }}
+          single-out: ${{ inputs.build-on }}
           with-devel: ${{ inputs.with-devel }}
-      - id: sanity
-        name: Determine sanity version
-        run: |
-          BUILD_ON_VERSION=
-
-          case "${{ inputs.build_on }}" in
-            latest    ) BUILD_ON_VERSION=$(echo '${{ steps.action.outputs.perl-versions }}' | jq -r '.[-1]') ;;
-            since-perl) BUILD_ON_VERSION=${{ inputs.since-perl }} ;;
-          esac
-
-          echo "build-on=$BUILD_ON_VERSION" >> $GITHUB_OUTPUT
 
   build-distribution:
     name: Build distribution
@@ -54,7 +44,7 @@ jobs:
     needs:
       - prepare-matrix
     container:
-      image: perldocker/perl-tester:${{ needs.prepare-matrix.outputs.build-on }}
+      image: perldocker/perl-tester:${{ needs.prepare-matrix.outputs.build-on-version }}
     steps:
       - uses: actions/checkout@v7
         with:
