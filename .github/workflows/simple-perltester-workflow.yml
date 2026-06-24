@@ -46,44 +46,53 @@ jobs:
     container:
       image: perldocker/perl-tester:${{ needs.prepare-matrix.outputs.build-on-version }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - name: install build dependencies
-        if: ${{ success () }}
-        run: cpan-install-build-deps
+      - name: Report Perl version
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/report-perl@main
 
-      - name: build distribution
-        if: ${{ success () }}
-        run: build-dist
+      - name: Install CI test helper dependencies
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/install-test-helper-deps@main
 
-      - name: install test dependencies
-        if: ${{ success () }}
-        run: cpan-install-dist
+      - name: Install build dependencies
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/cpan-install-build-deps@main
 
-      - name: run distribution tests
-        id: test-dist
-        if: ${{ success () }}
-        run: test-dist
+      - name: Build distribution
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/build-dist@main
 
-      - name: publish .prove
-        if: ${{ failure () && steps.test-dist.conclusion == 'failure' }}
+      - name: Install distribution dependencies
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/cpan-install-dist-deps@main
+
+      - name: Run distribution tests
+        if:   ${{ success () }}
+        run:  prove -lr --jobs $(nproc) --state save t
+
+      - name: Publish .prove
+        if:   ${{ failure () && steps.test-dist.conclusion == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
           name: .prove-${{ needs.prepare-matrix.outputs.build-on }}
           path: .prove
 
-      - name: run author tests
-        if: ${{ success () && hashFiles('build_dir/xt/**') != '' }}
-        run: prove -lr build_dir/xt/
+      - name: Run author tests
+        if:   ${{ success () && hashFiles ('build_dir/xt/**') != '' }}
+        run:  prove -lr --jobs $(nproc) build_dir/xt/
 
-      - name: pack distribution
-        if: ${{ success () }}
-        run: tar cfz build_dir.tar.gz build_dir
+      - name: Build distribution artifact
+        if:   ${{ success () }}
+        run:  tar cfz build_dir.tar.gz build_dir
 
-      - uses: actions/upload-artifact@v7
-        if: ${{ success () }}
+      - name: Upload distribution artifact
+        if:   ${{ success () }}
+        uses: actions/upload-artifact@v7
         with:
           name: build_dir.tar.gz
           path: build_dir.tar.gz
@@ -105,35 +114,51 @@ jobs:
           - perl-version: ${{ needs.prepare-matrix.outputs.build-on }}
 
     steps:
-      - name: download artifact
+      - name: Download artifact
         uses: actions/download-artifact@v8
         with:
           name: build_dir.tar.gz
 
-      - name: unpack distribution
-        run: tar -xf build_dir.tar.gz --strip-components=1
+      - name: Unpack distribution
+        if:   ${{ success () }}
+        run:  tar -xf build_dir.tar.gz --strip-components=1
 
-      - name: install test dependencies
-        if: ${{ success () }}
-        run: cpan-install-dist-deps
+      - name: Report Perl version
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/report-perl@main
 
-      - name: test
-        id: test
-        if: ${{ success () }}
+      - name: Install CI test helper dependencies
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/install-test-helper-deps@main
+
+      - name: Install build dependencies
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/cpan-install-build-deps@main
+
+      - name: Build distribution
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/build-dist@main
+
+      - name: Install distribution dependencies
+        if:   ${{ success () }}
+        uses: perl-actions/ci-perl-tester-helpers/cpan-install-dist-deps@main
+
+      - name: Run distribution tests
+        if:   ${{ success () }}
+        run:  prove -lr --jobs $(nproc) --state save t
         continue-on-error: ${{ contains (fromJson (inputs.unstable), matrix.perl-version) }}
-        run: prove -lr --jobs $(nproc) --state save t
 
-      - name: publish .prove
-        if: ${{ failure () && steps.test.conclusion == 'failure' }}
+      - name: Publish .prove
+        if:   ${{ always () && steps.test-dist.conclusion == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
-          name: .prove-${{ matrix.perl-version }}
+          name: .prove-${{ needs.prepare-matrix.outputs.build-on }}
           path: .prove
 
   cleanup:
     runs-on: ubuntu-latest
-    needs: test
-    if: ${{ always () }}
+    needs:   test
+    if:      ${{ success () }}
 
     steps:
       - uses: geekyeggo/delete-artifact@v6
